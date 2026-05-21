@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Teachable Machine Spel</title>
+
+ 
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest"></script>
+
+  <style>
+    body{
+      margin:0;
+      font-family:Arial, Helvetica, sans-serif;
+      background:#f4f7fb;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      min-height:100vh;
+    }
+
+    .container{
+      width:1000px;
+      background:white;
+      border-radius:20px;
+      padding:30px;
+      box-shadow:0 10px 30px rgba(0,0,0,0.1);
+    }
+
+    h1{
+      text-align:center;
+      color:#1d3557;
+    }
+
+    .game{
+      display:flex;
+      gap:30px;
+      margin-top:20px;
+    }
+
+    .left, .right{
+      flex:1;
+      padding:20px;
+      border-radius:20px;
+    }
+
+    .left{
+      background:#eef4ff;
+    }
+
+    .right{
+      background:#f1fff4;
+      text-align:center;
+    }
+
+    #webcam-container canvas{
+      width:100%;
+      border-radius:20px;
+    }
+
+    .object-box{
+      text-align:center;
+      margin-top:20px;
+    }
+
+    .object-name{
+      font-size:40px;
+      font-weight:bold;
+      color:#2563eb;
+      margin-top:10px;
+    }
+
+    .timer{
+      width:150px;
+      height:150px;
+      border-radius:50%;
+      border:10px solid #2563eb;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:40px;
+      font-weight:bold;
+      margin:30px auto;
+      color:#1e293b;
+      background:white;
+    }
+
+    .message{
+      margin-top:20px;
+      font-size:28px;
+      font-weight:bold;
+    }
+
+    .success{
+      color:green;
+    }
+
+    .fail{
+      color:red;
+    }
+
+    .start-screen{
+      text-align:center;
+    }
+
+    .peace{
+      font-size:80px;
+      margin:20px;
+    }
+
+    .score{
+      text-align:right;
+      font-size:24px;
+      font-weight:bold;
+      color:#1d3557;
+    }
+
+    button{
+      margin-top:20px;
+      padding:15px 30px;
+      border:none;
+      background:#2563eb;
+      color:white;
+      border-radius:10px;
+      font-size:18px;
+      cursor:pointer;
+    }
+
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="score">
+    Score: <span id="score">0</span>
+  </div>
+
+
+  <div id="startScreen" class="start-screen">
+    <h1>Welkom bij het Zoekspel 🎉</h1>
+    <p>Doe een peace teken ✌️ om te starten</p>
+
+    <div class="peace">✌️</div>
+
+    <div id="webcam-container"></div>
+
+    <p id="startMessage">Wachten op peace teken...</p>
+  </div>
+
+  <div id="gameScreen" style="display:none;">
+
+    <h1>Zoek het voorwerp 🔍</h1>
+
+    <div class="game">
+
+     
+      <div class="left">
+
+        <h2>Zoek dit voorwerp:</h2>
+
+        <div class="object-box">
+          <div class="object-name" id="currentObject">MOK</div>
+        </div>
+
+        <div class="timer">
+          <span id="timer">15</span>
+        </div>
+
+      </div>
+
+      
+      <div class="right">
+
+        <h2>Laat het voorwerp zien aan de camera</h2>
+
+        <div id="game-webcam"></div>
+
+        <div class="message" id="resultMessage"></div>
+
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<script>
+
+    // =========================================
+    // PLAK HIER JE TEACHABLE MACHINE LINK
+    // =========================================
+
+    const URL = "HIER_JE_MODEL_LINK/";
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    const objects = ["mok", "pen", "schaar"];
+
+    let currentIndex = 0;
+    let score = 0;
+    let timer = 15;
+    let interval;
+
+    async function init() {
+
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        webcam = new tmImage.Webcam(500, 350, true);
+        await webcam.setup();
+        await webcam.play();
+
+        document.getElementById("webcam-container").appendChild(webcam.canvas);
+
+        window.requestAnimationFrame(loop);
+    }
+
+    async function loop() {
+        webcam.update();
+        await predictStart();
+        window.requestAnimationFrame(loop);
+    }
+
+    
+    async function predictStart() {
+
+        const prediction = await model.predict(webcam.canvas);
+
+        for (let i = 0; i < prediction.length; i++) {
+
+            if (
+                prediction[i].className === "peace" &&
+                prediction[i].probability > 0.95
+            ) {
+
+                startGame();
+                return;
+            }
+        }
+    }
+
+    function startGame(){
+
+        document.getElementById("startScreen").style.display = "none";
+        document.getElementById("gameScreen").style.display = "block";
+
+        document.getElementById("game-webcam").appendChild(webcam.canvas);
+
+        showObject();
+
+        interval = setInterval(updateTimer, 1000);
+
+        gameLoop();
+    }
+
+    function showObject(){
+
+        document.getElementById("currentObject").innerText =
+            objects[currentIndex].toUpperCase();
+
+        timer = 15;
+        document.getElementById("timer").innerText = timer;
+
+        document.getElementById("resultMessage").innerText = "";
+    }
+
+    function updateTimer(){
+
+        timer--;
+
+        document.getElementById("timer").innerText = timer;
+
+        if(timer <= 0){
+
+            nextObject();
+        }
+    }
+
+    async function gameLoop(){
+
+        const prediction = await model.predict(webcam.canvas);
+
+        prediction.forEach(p => {
+
+            if(
+                p.className === objects[currentIndex] &&
+                p.probability > 0.90
+            ){
+
+                document.getElementById("resultMessage").innerHTML =
+                    "✅ Goed gedaan!";
+
+                score++;
+                document.getElementById("score").innerText = score;
+
+                setTimeout(() => {
+
+                    nextObject();
+
+                }, 1500);
+            }
+        });
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function nextObject(){
+
+        currentIndex++;
+
+        if(currentIndex >= objects.length){
+
+            clearInterval(interval);
+
+            document.getElementById("gameScreen").innerHTML = `
+                <h1>🎉 Spel Klaar!</h1>
+                <h2>Je score: ${score}</h2>
+            `;
+
+            return;
+        }
+
+        showObject();
+    }
+
+    init();
+
+</script>
+
+</body>
+</html>
