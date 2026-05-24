@@ -1,336 +1,504 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Find the Object</title>
-
+  <title>Zoekspel 🔍</title>
  
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;700;900&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+ 
   <style>
-    body{
-      margin:0;
-      font-family:Arial, Helvetica, sans-serif;
-      background:#f4f7fb;
-      display:flex;
-      justify-content:center;
-      align-items:center;
-      min-height:100vh;
+    :root {
+      --blue: #2563eb;
+      --green: #16a34a;
+      --red: #dc2626;
+      --bg: #f0f4ff;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --radius: 24px;
     }
-
-    .container{
-      width:1000px;
-      background:white;
-      border-radius:20px;
-      padding:30px;
-      box-shadow:0 10px 30px rgba(0,0,0,0.1);
+ 
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+    body {
+      font-family: 'Quicksand', sans-serif;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
     }
-
-    h1{
-      text-align:center;
-      color:#1d3557;
+ 
+    .app {
+      width: 100%;
+      max-width: 1100px;
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 20px 60px rgba(37,99,235,0.12);
+      overflow: hidden;
     }
-
-    .game{
-      display:flex;
-      gap:30px;
-      margin-top:20px;
+ 
+    /* ── HEADER ── */
+    .header {
+      background: var(--blue);
+      padding: 20px 30px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
-
-    .left, .right{
-      flex:1;
-      padding:20px;
-      border-radius:20px;
+    .header h1 {
+      font-family: 'Baloo 2', cursive;
+      font-size: 32px;
+      color: white;
+      font-weight: 900;
     }
-
-    .left{
-      background:#eef4ff;
+    .score-badge {
+      background: white;
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 22px;
+      padding: 8px 22px;
+      border-radius: 50px;
     }
-
-    .right{
-      background:#f1fff4;
-      text-align:center;
+ 
+    /* ── SCREENS ── */
+    .screen { display: none; }
+    .screen.active { display: block; }
+ 
+    /* ── START SCREEN ── */
+    #startScreen {
+      padding: 50px 40px;
+      text-align: center;
     }
-
-    #webcam-container canvas{
-      width:100%;
-      border-radius:20px;
+    #startScreen .subtitle {
+      font-size: 22px;
+      color: var(--muted);
+      margin: 10px 0 30px;
     }
-
-    .object-box{
-      text-align:center;
-      margin-top:20px;
+    .peace-big { font-size: 80px; margin: 10px 0 20px; animation: bounce 1.2s infinite; }
+    @keyframes bounce {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
     }
-
-    .object-name{
-      font-size:40px;
-      font-weight:bold;
-      color:#2563eb;
-      margin-top:10px;
+ 
+    #webcam-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 20px auto;
     }
-
-    .timer{
-      width:150px;
-      height:150px;
-      border-radius:50%;
-      border:10px solid #2563eb;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      font-size:40px;
-      font-weight:bold;
-      margin:30px auto;
-      color:#1e293b;
-      background:white;
+    #webcam-wrap canvas {
+      border-radius: 20px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+      max-width: 420px;
+      width: 100%;
+      display: block;
     }
-
-    .message{
-      margin-top:20px;
-      font-size:28px;
-      font-weight:bold;
+ 
+    #statusMsg {
+      margin-top: 16px;
+      font-size: 20px;
+      color: var(--muted);
+      min-height: 28px;
     }
-
-    .success{
-      color:green;
+ 
+    /* ── GAME SCREEN ── */
+    #gameScreen { padding: 30px; }
+ 
+    .game-layout {
+      display: flex;
+      gap: 24px;
     }
-
-    .fail{
-      color:red;
+ 
+    .panel {
+      flex: 1;
+      border-radius: 20px;
+      padding: 28px;
     }
-
-    .start-screen{
-      text-align:center;
+    .panel-left { background: #eef4ff; }
+    .panel-right { background: #f0fdf4; text-align: center; }
+ 
+    .panel h2 {
+      font-family: 'Baloo 2', cursive;
+      font-size: 22px;
+      color: var(--text);
+      margin-bottom: 16px;
     }
-
-    .peace{
-      font-size:80px;
-      margin:20px;
+ 
+    .object-card {
+      background: white;
+      border-radius: 16px;
+      padding: 30px 20px;
+      text-align: center;
+      box-shadow: 0 4px 16px rgba(37,99,235,0.1);
     }
-
-    .score{
-      text-align:right;
-      font-size:24px;
-      font-weight:bold;
-      color:#1d3557;
+    .object-label {
+      font-size: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
     }
-
-    button{
-      margin-top:20px;
-      padding:15px 30px;
-      border:none;
-      background:#2563eb;
-      color:white;
-      border-radius:10px;
-      font-size:18px;
-      cursor:pointer;
+    .object-name {
+      font-family: 'Baloo 2', cursive;
+      font-size: 60px;
+      font-weight: 900;
+      color: var(--blue);
+      line-height: 1;
     }
-
+ 
+    .timer-wrap { display: flex; justify-content: center; margin: 28px 0; }
+    .timer-ring {
+      width: 160px;
+      height: 160px;
+      position: relative;
+    }
+    .timer-ring svg {
+      transform: rotate(-90deg);
+      width: 160px;
+      height: 160px;
+    }
+    .timer-ring circle {
+      fill: none;
+      stroke-width: 12;
+      stroke-linecap: round;
+    }
+    .timer-bg { stroke: #dbeafe; }
+    .timer-fg {
+      stroke: var(--blue);
+      stroke-dasharray: 408;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset 0.9s linear, stroke 0.3s;
+    }
+    .timer-num {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Baloo 2', cursive;
+      font-size: 52px;
+      font-weight: 900;
+      color: var(--text);
+    }
+ 
+    
+    .dots {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #dbeafe;
+      transition: background 0.3s, transform 0.2s;
+    }
+    .dot.active { background: var(--blue); transform: scale(1.2); }
+    .dot.done { background: var(--green); }
+ 
+    
+    #game-webcam-wrap {
+      display: flex;
+      justify-content: center;
+    }
+    #game-webcam-wrap canvas {
+      border-radius: 18px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.12);
+      max-width: 100%;
+      width: 100%;
+      display: block;
+    }
+ 
+    .result-msg {
+      margin-top: 22px;
+      font-family: 'Baloo 2', cursive;
+      font-size: 36px;
+      font-weight: 700;
+      min-height: 48px;
+    }
+    .result-msg.ok { color: var(--green); }
+    .result-msg.nope { color: var(--red); }
+ 
+    
+    #finishScreen {
+      padding: 60px 40px;
+      text-align: center;
+    }
+    #finishScreen .trophy { font-size: 90px; }
+    #finishScreen h2 {
+      font-family: 'Baloo 2', cursive;
+      font-size: 48px;
+      color: var(--green);
+      margin: 16px 0 8px;
+    }
+    #finishScreen p { font-size: 22px; color: var(--muted); }
+    .replay-btn {
+      margin-top: 30px;
+      padding: 16px 40px;
+      background: var(--blue);
+      color: white;
+      border: none;
+      border-radius: 14px;
+      font-size: 20px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: 'Quicksand', sans-serif;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .replay-btn:hover { background: #1d4ed8; transform: scale(1.05); }
+ 
+    @media (max-width: 800px) {
+      .game-layout { flex-direction: column; }
+      .object-name { font-size: 44px; }
+    }
   </style>
 </head>
 <body>
-
-<div class="container">
-
-  <div class="score">
-    Score: <span id="score">0</span>
+ 
+<div class="app">
+ 
+  <div class="header">
+    <h1>🔍 Zoekspel</h1>
+    <div class="score-badge">Score: <span id="scoreVal">0</span></div>
   </div>
-
-
-  <div id="startScreen" class="start-screen">
-    <h1>Welkom bij het Zoekspel 🎉</h1>
-    <p>Doe een peace teken ✌️ om te starten</p>
-
-    <div class="peace">✌️</div>
-
-    <div id="webcam-container"></div>
-
-    <p id="startMessage">Wachten op peace teken...</p>
+ 
+  
+  <div id="startScreen" class="screen active">
+    <h1 style="font-family:'Baloo 2',cursive;font-size:40px;color:var(--text)">Welkom! 🎉</h1>
+    <p class="subtitle">Doe een <strong>peace teken ✌️</strong> voor de camera om te starten</p>
+    <div class="peace-big">✌️</div>
+    <div id="webcam-wrap"></div>
+    <p id="statusMsg">Camera wordt opgestart...</p>
   </div>
-
-  <div id="gameScreen" style="display:none;">
-
-    <h1>Zoek het voorwerp 🔍</h1>
-
-    <div class="game">
-
-     
-      <div class="left">
-
+ 
+  <div id="gameScreen" class="screen">
+    <div class="game-layout">
+ 
+      <div class="panel panel-left">
         <h2>Zoek dit voorwerp:</h2>
-
-        <div class="object-box">
-          <div class="object-name" id="currentObject">MOK</div>
+        <div class="object-card">
+          <div class="object-label">Huidig voorwerp</div>
+          <div class="object-name" id="objectName">---</div>
         </div>
-
-        <div class="timer">
-          <span id="timer">15</span>
+ 
+        <div class="timer-wrap">
+          <div class="timer-ring">
+            <svg viewBox="0 0 160 160">
+              <circle class="timer-bg" cx="80" cy="80" r="65"/>
+              <circle class="timer-fg" id="timerArc" cx="80" cy="80" r="65"/>
+            </svg>
+            <div class="timer-num" id="timerNum">20</div>
+          </div>
         </div>
-
+ 
+        <div class="dots" id="dots"></div>
       </div>
-
-      
-      <div class="right">
-
-        <h2>Laat het voorwerp zien aan de camera</h2>
-
-        <div id="game-webcam"></div>
-
-        <div class="message" id="resultMessage"></div>
-
+ 
+      <div class="panel panel-right">
+        <h2>Laat het zien aan de camera 📷</h2>
+        <div id="game-webcam-wrap"></div>
+        <div class="result-msg" id="resultMsg"></div>
       </div>
-
+ 
     </div>
   </div>
+ 
 
+  <div id="finishScreen" class="screen">
+    <div class="trophy">🏆</div>
+    <h2>Spel klaar!</h2>
+    <p id="finishText"></p>
+    <button class="replay-btn" onclick="location.reload()">🔄 Opnieuw spelen</button>
+  </div>
+ 
 </div>
-
+ 
 <script>
 
-    // =========================================
-    // PLAK HIER JE TEACHABLE MACHINE LINK
-    // =========================================
 
-    const URL = "HIER_JE_MODEL_LINK/";
+const MODEL_URL = "https://teachablemachine.withgoogle.com/models/-FiNNbz8t/";
+ 
 
-    let model, webcam, labelContainer, maxPredictions;
+const OBJECTS   = ["mok", "pen", "schaar"];
+const TIME_LIMIT = 20; 
+const CIRCUMFERENCE = 2 * Math.PI * 65; 
+ 
+let model, webcam;
+let phase       = "start";   
 
-    const objects = ["mok", "pen", "schaar"];
+let idx         = 0;
+let score       = 0;
+let timeLeft    = TIME_LIMIT;
+let tickTimer   = null;
+let advancing   = false;
+ 
 
-    let currentIndex = 0;
-    let score = 0;
-    let timer = 15;
-    let interval;
+const screens   = { start: "startScreen", game: "gameScreen", finish: "finishScreen" };
+const $status   = document.getElementById("statusMsg");
+const $score    = document.getElementById("scoreVal");
+const $objName  = document.getElementById("objectName");
+const $timerNum = document.getElementById("timerNum");
+const $timerArc = document.getElementById("timerArc");
+const $dots     = document.getElementById("dots");
+const $result   = document.getElementById("resultMsg");
+ 
+function showScreen(name) {
+  Object.values(screens).forEach(id => {
+    document.getElementById(id).classList.remove("active");
+  });
+  document.getElementById(screens[name]).classList.add("active");
+}
+ 
 
-    async function init() {
-
-        const modelURL = URL + "model.json";
-        const metadataURL = URL + "metadata.json";
-
-        model = await tmImage.load(modelURL, metadataURL);
-        maxPredictions = model.getTotalClasses();
-
-        webcam = new tmImage.Webcam(500, 350, true);
-        await webcam.setup();
-        await webcam.play();
-
-        document.getElementById("webcam-container").appendChild(webcam.canvas);
-
-        window.requestAnimationFrame(loop);
-    }
-
-    async function loop() {
-        webcam.update();
-        await predictStart();
-        window.requestAnimationFrame(loop);
-    }
-
+async function init() {
+  $status.textContent = "Model laden...";
+  try {
+    model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+ 
+    webcam = new tmImage.Webcam(420, 315, true); 
+    await webcam.setup();
+    await webcam.play();
+ 
     
-    async function predictStart() {
+    
+    document.getElementById("webcam-wrap").appendChild(webcam.canvas);
+ 
+    $status.textContent = "✌️  Doe een peace teken om te starten!";
+ 
+    requestAnimationFrame(loop);
+  } catch (e) {
+    $status.textContent = "❌ Fout: " + e.message;
+    console.error(e);
+  }
+}
+ 
 
-        const prediction = await model.predict(webcam.canvas);
-
-        for (let i = 0; i < prediction.length; i++) {
-
-            if (
-                prediction[i].className === "peace" &&
-                prediction[i].probability > 0.95
-            ) {
-
-                startGame();
-                return;
-            }
-        }
+async function loop() {
+  webcam.update();
+ 
+  if (phase === "start") {
+    const pred = await model.predict(webcam.canvas);
+    for (const p of pred) {
+      if (p.className.toLowerCase() === "peace" && p.probability > 0.90) {
+        phase = "transitioning";
+        startGame();
+        break;
+      }
     }
-
-    function startGame(){
-
-        document.getElementById("startScreen").style.display = "none";
-        document.getElementById("gameScreen").style.display = "block";
-
-        document.getElementById("game-webcam").appendChild(webcam.canvas);
-
-        showObject();
-
-        interval = setInterval(updateTimer, 1000);
-
-        gameLoop();
+  } else if (phase === "game" && !advancing) {
+    const pred = await model.predict(webcam.canvas);
+    for (const p of pred) {
+      if (p.className.toLowerCase() === OBJECTS[idx] && p.probability > 0.97) {
+        handleFound();
+        break;
+      }
     }
+  }
+ 
+  requestAnimationFrame(loop);
+}
+ 
 
-    function showObject(){
+function startGame() {
+  
+  document.getElementById("game-webcam-wrap").appendChild(webcam.canvas);
+ 
+  
+  $dots.innerHTML = "";
+  OBJECTS.forEach((_, i) => {
+    const d = document.createElement("div");
+    d.className = "dot" + (i === 0 ? " active" : "");
+    d.id = "dot" + i;
+    $dots.appendChild(d);
+  });
+ 
+  showScreen("game");
+  showObject();
+  phase = "game";
+  startTick();
+}
+ 
+function showObject() {
+  advancing = false;
+  $objName.textContent = OBJECTS[idx].toUpperCase();
+  timeLeft = TIME_LIMIT;
+  setArc(TIME_LIMIT);
+  $timerNum.textContent = TIME_LIMIT;
+  $timerArc.style.stroke = "var(--blue)";
+  $result.textContent = "";
+  $result.className = "result-msg";
+}
+ 
 
-        document.getElementById("currentObject").innerText =
-            objects[currentIndex].toUpperCase();
-
-        timer = 15;
-        document.getElementById("timer").innerText = timer;
-
-        document.getElementById("resultMessage").innerText = "";
+function startTick() {
+  clearInterval(tickTimer);
+  tickTimer = setInterval(() => {
+    if (!advancing) {
+      timeLeft--;
+      $timerNum.textContent = timeLeft;
+      setArc(timeLeft);
+      if (timeLeft <= 5) $timerArc.style.stroke = "var(--red)";
+      if (timeLeft <= 0) {
+        advancing = true;
+        $result.textContent = "⏰ Tijd op!";
+        $result.className = "result-msg nope";
+        setTimeout(nextObject, 1200);
+      }
     }
+  }, 1000);
+}
+ 
+function setArc(t) {
+  const offset = CIRCUMFERENCE - (t / TIME_LIMIT) * CIRCUMFERENCE;
+  $timerArc.style.strokeDasharray  = CIRCUMFERENCE;
+  $timerArc.style.strokeDashoffset = offset;
+}
+ 
 
-    function updateTimer(){
+function handleFound() {
+  advancing = true;
+  score++;
+  $score.textContent = score;
+  $result.textContent = "✅ Goed gedaan!";
+  $result.className = "result-msg ok";
+ 
+  const d = document.getElementById("dot" + idx);
+  if (d) { d.classList.remove("active"); d.classList.add("done"); }
+ 
+  setTimeout(nextObject, 1500);
+}
 
-        timer--;
+function nextObject() {
+  idx++;
+  if (idx >= OBJECTS.length) {
+    endGame();
+    return;
+  }
+  const d = document.getElementById("dot" + idx);
+  if (d) d.classList.add("active");
+  showObject();
+}
+ 
 
-        document.getElementById("timer").innerText = timer;
-
-        if(timer <= 0){
-
-            nextObject();
-        }
-    }
-
-    async function gameLoop(){
-
-        const prediction = await model.predict(webcam.canvas);
-
-        prediction.forEach(p => {
-
-            if(
-                p.className === objects[currentIndex] &&
-                p.probability > 0.90
-            ){
-
-                document.getElementById("resultMessage").innerHTML =
-                    "✅ Goed gedaan!";
-
-                score++;
-                document.getElementById("score").innerText = score;
-
-                setTimeout(() => {
-
-                    nextObject();
-
-                }, 1500);
-            }
-        });
-
-        requestAnimationFrame(gameLoop);
-    }
-
-    function nextObject(){
-
-        currentIndex++;
-
-        if(currentIndex >= objects.length){
-
-            clearInterval(interval);
-
-            document.getElementById("gameScreen").innerHTML = `
-                <h1>🎉 Spel Klaar!</h1>
-                <h2>Je score: ${score}</h2>
-            `;
-
-            return;
-        }
-
-        showObject();
-    }
-
-    init();
-
+function endGame() {
+  clearInterval(tickTimer);
+  phase = "done";
+  const pct = score / OBJECTS.length;
+  document.getElementById("finishText").textContent =
+    pct === 1   ? `Perfecte score: ${score}/${OBJECTS.length}! Jij bent een zoekgod 🏆` :
+    pct >= 0.5  ? `Score: ${score}/${OBJECTS.length} — Goed gedaan, blijf oefenen!` :
+                  `Score: ${score}/${OBJECTS.length} — Probeer het nog eens! 💪`;
+  showScreen("finish");
+}
+ 
+init();
 </script>
-
 </body>
 </html>
+ 
